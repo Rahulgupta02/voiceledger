@@ -1,0 +1,50 @@
+
+services:
+  postgres:
+    image: postgres:17
+    container_name: voiceledger-db
+    environment:
+      POSTGRES_DB: voiceledger
+      POSTGRES_USER: voiceledger
+      POSTGRES_PASSWORD: voiceledger123
+    ports:
+      - "5432:5432"
+    volumes:
+      - voiceledger_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U voiceledger -d voiceledger"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: voiceledger-backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/voiceledger
+      SPRING_DATASOURCE_USERNAME: voiceledger
+      SPRING_DATASOURCE_PASSWORD: voiceledger123
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: voiceledger-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  voiceledger_data:
